@@ -1,114 +1,114 @@
-# SmartRide Vehicle Booking System
+# RideMesh
 
-## Overview
-SmartRide is a full-stack mobility platform that enables users to request rides, captains to accept them, and both parties to follow live trip progress. The solution combines a Node.js/Express backend, a MongoDB data layer, and a React + Vite frontend with real-time communication over WebSockets.
+RideMesh is a full-stack vehicle booking app for passengers and captains (drivers). Passengers compare fares, request rides, and follow their captain on a live map. Captains go online, accept nearby ride offers, and manage trips from pickup to completion.
 
-## Key Features
-- **User onboarding** with registration and authentication via JWT.
-- **Ride management** covering fare estimation, ride creation, confirmation, and completion.
-- **Live tracking** powered by [`LiveTracking`](Frontend/src/components/LiveTracking.jsx) and device GPS.
-- **Captain operations** with dashboards and ride acceptance flows.
-- **Map services** that leverage Geoapify for geocoding, routing, and autocomplete.
-- **Real-time updates** through Socket.IO integration in [Backend/socket.js](Backend/socket.js).
+## Features
 
-## Architecture
-| Layer | Description | Key Modules |
-| --- | --- | --- |
-| Frontend | React + Vite single-page application styled with TailwindCSS. | [`Home`](Frontend/src/pages/Home.page.jsx), [`CapatainHome`](Frontend/src/pages/captain.home.page.jsx), [`RidingLive`](Frontend/src/pages/Riding.User.page.jsx) |
-| Backend | Express REST API with modular controllers and services. | [`user.controller`](Backend/src/Controllers/user.controller.js), [`ride.controller`](Backend/src/Controllers/ride.controller.js), [`maps.service`](Backend/src/services/maps.service.js) |
-| Data | MongoDB with Mongoose schemas and indexes. | [`userModel`](Backend/src/Models/user.model.js), [`CaptainModel`](Backend/src/Models/captain.model.js), [`RideModel`](Backend/src/Models/Ride.model.js) |
-| Real-time | Socket.IO server broadcasting ride events. | [Backend/socket.js](Backend/socket.js) |
+- Book bikes, auto-rickshaws, and cars with passenger limits of 1, 3, and 4 respectively. Fare quotes use city-specific pricing in INR.
+- Register passenger and captain accounts with email OTP verification. Password recovery also uses email OTPs.
+- Dispatch offers to nearby, available captains who match the selected vehicle type. The first captain to accept gets the ride.
+- Track pickup and trip progress in real time. The captain enters the passenger's ride OTP to start the trip.
+- Validate Indian vehicle registration formats and review past rides from the passenger or captain dashboard.
 
-## Prerequisites
-- Node.js ≥ 18.x and npm ≥ 9.x
-- MongoDB instance (Atlas or self-hosted)
-- Geoapify API key for geospatial services
+## Stack
 
-## Environment Configuration
-| File | Variables |
+| Layer | Technologies and responsibilities |
 | --- | --- |
-| `Frontend/.env` | `VITE_BASE_URL`, `VITE_BASE_URL2`, `VITE_GEOAPIFY_API_KEY` |
-| `Backend/.env` | `PORT`, `MONGO_URI`, `JWT_SECRET`, `GEOAPIFY_API_KEY` |
+| Frontend | React, Vite, Tailwind CSS, and MapLibre GL |
+| API | Node.js and Express with JWT authentication |
+| Storage | PostgreSQL 16 for persistent data, Citus for distributed ride tables, and PostGIS for spatial queries |
+| Dispatch and tracking | Redis for captain presence and dispatch state, with Socket.IO for ride and location updates |
+| External services | Geoapify for map tiles, location search, and routing. SMTP for email OTP delivery. |
 
-Copy the corresponding `.env.sample` files and populate the values before running the apps.
+PostgreSQL is the default data store. The backend also supports legacy MongoDB mode through `DB_CLIENT=mongo`.
 
-## Getting Started
+## Local development
 
-### Backend
-```bash
-cd Backend
-npm install
-npm run dev
-```
-The API is exposed at `http://localhost:8000`.
+Use Node.js 22.12 or newer, npm, Redis, and a PostgreSQL instance with Citus and PostGIS. Docker Compose can provision the database and Redis when the Citus build files are available.
 
-### Frontend
-```bash
-cd Frontend
-npm install
-npm run dev
-```
-Open http://localhost:5173 in the browser.
+### Configure the environment
 
-## Project Structure
-```
-Backend/
-  src/
-    Controllers/
-    Routes/
-    Models/
-    services/
-  socket.js
-Frontend/
-  src/
-    components/
-    pages/
-    context/
+From the repository root, copy the sample files if you have yet to create the corresponding `.env` files.
+
+```powershell
+Copy-Item Backend/.env.sample Backend/.env
+Copy-Item Frontend/.env.sample Frontend/.env
 ```
 
-## Core Workflows
-1. **Authentication**
-   - Users register through [`UserSignUp`](Frontend/src/pages/userSignup.page.jsx) and log in via [`UserLogin`](Frontend/src/pages/userLogin.page.jsx); tokens are persisted in localStorage.
-   - Captains follow parallel flows in [`CaptainSignUp`](Frontend/src/pages/captainSignup.page.jsx) and [`CaptainLogin`](Frontend/src/pages/captainLogin.page.jsx).
-
-2. **Ride Booking**
-   - Users search locations with [`LocationSearchPanel`](Frontend/src/components/LocationPanel.components.jsx), estimate fares through `/api/rides/get-fare`, and create rides using `/api/rides/create`.
-   - Captains receive ride offers via Socket.IO events and confirm through `/api/rides/confirm`.
-
-3. **Live Tracking**
-   - Device GPS is captured by [`useDeviceLocation`](Frontend/src/components/useDeviceLocation.jsx).
-  - [`LiveTracking`](Frontend/src/components/LiveTracking.jsx) renders user/captain paths and updates bounds as coordinates stream in.
-  - Socket channels propagate `location-updated`, `ride-confirmed`, and `ride-ended` events.
-
-## API Highlights
-| Endpoint | Method | Description |
-| --- | --- | --- |
-| `/api/users/register` | POST | Register a new user |
-| `/api/users/login` | POST | Authenticate and obtain JWT |
-| `/api/maps/get-suggestions` | GET | Autocomplete locations |
-| `/api/rides/create` | POST | Create a ride request |
-| `/api/rides/confirm` | POST | Captain confirms ride |
-| `/api/rides/start-ride` | GET | Validate OTP and start ride |
-| `/api/rides/end-ride` | POST | Complete ride and finalize fare |
-
-All protected routes expect a bearer token generated by the backend.
-
-## Real-Time Communication
-Socket initialization lives in [`SocketProvider`](Frontend/src/context/Socket.context.jsx). Clients join rooms through the `join` event, and the server (see [Backend/socket.js](Backend/socket.js)) stores socket IDs for targeted messaging to riders or captains.
-
-## Code Quality & Tooling
-- Linting via `npm run lint` in the frontend (ESLint + React hooks).
-- Animations handled by GSAP (`useGSAP`) across various panels.
-- TailwindCSS for utility-first styling; see [Frontend/tailwind.config.js](Frontend/tailwind.config.js).
-
-## Deployment Notes
-- Ensure environment variables are configured securely on the hosting platform.
-- Enable CORS for the frontend origin in production.
-- Provide HTTPS for both frontend and backend to guarantee geolocation access in browsers.
-
-## Troubleshooting
-| Issue | Resolution |
+| File | Settings |
 | --- | --- |
-| Map tiles fail to load | Verify `VITE_GEOAPIFY_API_KEY` and domain whitelisting. |
-| Logout loops to `/home` | Confirm the token is removed and the backend logout returns 2xx (see [`Home.logout`](Frontend/src/pages/Home.page.jsx)). |
-| Location freezes | Check browser location permissions and Socket.IO connectivity logs. |
+| [Backend/.env.sample](Backend/.env.sample) | Set `JWT_SECRET` and `GEOAPIFY_API_KEY`. Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURE`, `EMAIL_USER`, `EMAIL_PASS`, and `EMAIL_FROM` for account verification and password recovery. |
+| [Backend/.env.sample](Backend/.env.sample) | Keep `DB_CLIENT=postgres`. Set the `POSTGRES_*` values for your database and `REDIS_URL` for Redis. Clear the sample `DATABASE_URL` to use those connection settings, and clear the placeholder `MONGO_URI` for a PostgreSQL-only setup. |
+| [Frontend/.env.sample](Frontend/.env.sample) | Set `VITE_BASE_URL=http://localhost:8000` for local development and set `VITE_GEOAPIFY_API_KEY` for map tiles. |
+
+### Start the database and Redis
+
+Skip this step if you already have PostgreSQL with Citus and PostGIS and a Redis instance. The Compose build expects `infrastructure/citus-postgis/Dockerfile` and its database initialization script. Supply that build context before using Compose on a fresh checkout of `main`, which excludes these files.
+
+```powershell
+docker compose --env-file Backend/.env build pg_coordinator
+docker compose --env-file Backend/.env up -d --wait redis pg_coordinator
+```
+
+Compose starts the coordinator and three Citus workers. The coordinator is available at `127.0.0.1:5432` by default, and Redis is available at `127.0.0.1:6379`. For a separate Citus cluster, set `CITUS_WORKERS` to the worker addresses, or set `CITUS_SKIP_DISTRIBUTION=true` for a single-node development database.
+
+### Start the API and frontend
+
+On a case-sensitive filesystem, use the directory name `Backend/src/database/` to match the backend imports. Some checkouts use `Backend/src/Database/`.
+
+```powershell
+npm --prefix Backend ci
+npm --prefix Backend run database:migrate
+npm --prefix Backend run dev
+```
+
+From the repository root in a second terminal, run the frontend.
+
+```powershell
+npm --prefix Frontend ci
+npm --prefix Frontend run dev
+```
+
+Open the app at <http://localhost:5173>. Check the API and its database and Redis connections at <http://localhost:8000/health/ready>.
+
+### Run the app in Docker Compose
+
+After starting the database and applying the migrations above, add `VITE_GEOAPIFY_API_KEY` to `Backend/.env` so Compose can pass it to the frontend build. The backend image also requires the lowercase `Backend/src/database/` directory.
+
+```powershell
+docker compose --env-file Backend/.env up -d --build
+```
+
+The app is available at <http://localhost:5173> and the API at <http://localhost:9000>. Nginx proxies API and Socket.IO requests from the frontend to the backend. See the [setup guide](setup.md) for additional Compose commands.
+
+## API quick reference
+
+Send `Authorization: Bearer <token>` when calling protected routes. Ride lifecycle actions use a captain token, while fare estimates and booking use a passenger token.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | `/api/auth/register/passenger`, `/api/auth/register/captain` | Start registration and send an email OTP |
+| POST | `/api/auth/verify-email-otp` | Verify the OTP and finish registration |
+| POST | `/api/users/login`, `/api/captains/login` | Sign in and obtain a JWT |
+| GET | `/api/maps/get-suggestions` | Autocomplete pickup and destination addresses |
+| GET | `/api/availability/nearby` | Check nearby vehicle availability |
+| POST | `/api/fare/estimate` | Estimate fares by vehicle category |
+| POST | `/api/rides/create` | Request a ride |
+| POST | `/api/rides/confirm` | Accept a ride offer |
+| POST | `/api/rides/arrived`, `/api/rides/start-ride`, `/api/rides/end-ride` | Mark arrival, start with the ride OTP, and complete the trip |
+| GET | `/health/live`, `/health/ready` | Check API liveness and dependency readiness |
+
+See the [route definitions](Backend/src/Routes/) and [Socket.IO server](Backend/socket.js) for request validation and real-time events.
+
+## Development checks
+
+```powershell
+npm --prefix Frontend run lint
+npm --prefix Frontend run build
+npm --prefix Backend run database:status
+npm --prefix Backend run database:verify
+```
+
+Run the backend suite with `npm --prefix Backend test`. Apply migrations to the `ridemesh_test` database with `NODE_ENV=test` first, and point `REDIS_URL` at a dedicated test Redis instance. The suite clears test data and includes a MongoDB-to-PostgreSQL migration test that requires a test `MONGO_URI`.
+
+Read the [RideMesh DBMS project report](Report_file/RideMesh_DBMS_Project_Report.pdf) for more on the data model and system design.
