@@ -1,113 +1,33 @@
 # RideMesh
 
-RideMesh is a full-stack vehicle booking app for passengers and captains (drivers). Passengers compare fares, request rides, and follow their captain on a live map. Captains go online, accept nearby ride offers, and manage trips from pickup to completion.
+RideMesh is a vehicle booking app for passengers and captains (drivers). Passengers compare fares in INR, book a bike, auto-rickshaw, or cab, and follow their ride on a live map. Captains go online, accept nearby requests, and manage trips from pickup to drop-off.
 
-## Features
+## How a ride works
 
-- Book bikes, auto-rickshaws, and cars with passenger limits of 1, 3, and 4 respectively. Fare quotes use city-specific pricing in INR.
-- Register passenger and captain accounts with email OTP verification. Password recovery also uses email OTPs.
-- Dispatch offers to nearby, available captains who match the selected vehicle type. The first captain to accept gets the ride.
-- Track pickup and trip progress in real time. The captain enters the passenger's ride OTP to start the trip.
-- Validate Indian vehicle registration formats and review past rides from the passenger or captain dashboard.
+1. The passenger enters pickup and drop-off addresses, reviews the fare estimate, and chooses a vehicle. Bikes seat 1 passenger, autos seat 3, and cabs seat 4.
+2. RideMesh offers the trip to nearby captains with the requested vehicle type. The first captain to accept gets the ride. At pickup, the captain enters the passenger's four-digit trip PIN to start it.
+3. Both screens show the route, remaining distance, estimated time left, and an elapsed timer. After completion, both show the actual trip duration. The trip is saved in ride history.
 
-## Stack
+Account signup and password recovery use email verification codes. Trips use cash settlement. Online payments, captain document uploads, support tickets, and in-app calling and chat await backend integration.
 
-| Layer | Technologies and responsibilities |
-| --- | --- |
-| Frontend | React, Vite, Tailwind CSS, and MapLibre GL |
-| API | Node.js and Express with JWT authentication |
-| Storage | PostgreSQL 16 for persistent data, Citus for distributed ride tables, and PostGIS for spatial queries |
-| Dispatch and tracking | Redis for captain presence and dispatch state, with Socket.IO for ride and location updates |
-| External services | Geoapify for map tiles, location search, and routing. SMTP for email OTP delivery. |
+## Run locally with Docker
 
-PostgreSQL is the default data store. The backend also supports legacy MongoDB mode through `DB_CLIENT=mongo`.
-
-## Local development
-
-Use Node.js 22.12 or newer, npm, Redis, and a PostgreSQL instance with Citus and PostGIS. Docker Compose can provision the database and Redis when the Citus build files are available.
-
-### Configure the environment
-
-From the repository root, copy the sample files if you have yet to create the corresponding `.env` files.
+Install Docker with Compose. From the project root, copy the [backend environment sample](Backend/.env.sample) to `Backend/.env` if the file is missing. Set the JWT secret and database passwords. Configure `EMAIL_*` for email verification and recovery, `GEOAPIFY_API_KEY` for address search and routing, and `VITE_GEOAPIFY_API_KEY` for map tiles. Set `POSTGRES_PORT` or `REDIS_PORT` in that file if the default host ports are in use.
 
 ```powershell
-Copy-Item Backend/.env.sample Backend/.env
-Copy-Item Frontend/.env.sample Frontend/.env
-```
-
-| File | Settings |
-| --- | --- |
-| [Backend/.env.sample](Backend/.env.sample) | Set `JWT_SECRET` and `GEOAPIFY_API_KEY`. Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURE`, `EMAIL_USER`, `EMAIL_PASS`, and `EMAIL_FROM` for account verification and password recovery. |
-| [Backend/.env.sample](Backend/.env.sample) | For PostgreSQL, set `DB_CLIENT=postgres` and configure `POSTGRES_*` or `DATABASE_URL`. For MongoDB development, set `DB_CLIENT=mongo` and `MONGO_URI`. Both modes use `REDIS_URL` for dispatch and tracking. |
-| [Frontend/.env.sample](Frontend/.env.sample) | Leave `VITE_BASE_URL` empty for the local proxy and set `VITE_GEOAPIFY_API_KEY` for map tiles. If the backend uses a different port from 8000, set `RIDEMESH_API_TARGET` to its origin. |
-
-### Start the database and Redis
-
-Skip this step if you already have PostgreSQL with Citus and PostGIS and a Redis instance.
-
-```powershell
-docker compose --env-file Backend/.env build pg_coordinator
+docker compose --env-file Backend/.env build pg_coordinator backend frontend
 docker compose --env-file Backend/.env up -d --wait redis pg_coordinator
+docker compose --env-file Backend/.env run --rm --no-deps backend npm run database:migrate
+docker compose --env-file Backend/.env up -d --wait backend frontend
 ```
 
-Compose starts the coordinator and three Citus workers. The coordinator is available at `127.0.0.1:5432` by default, and Redis is available at `127.0.0.1:6379`. For a separate Citus cluster, set `CITUS_WORKERS` to the worker addresses, or set `CITUS_SKIP_DISTRIBUTION=true` for a single-node development database.
+Open [RideMesh](http://127.0.0.1:5173). The [readiness endpoint](http://127.0.0.1:5173/health/ready) reports whether the API can reach PostgreSQL and Redis. See the [setup guide](setup.md) for running React and Express directly and troubleshooting startup.
 
-### Start the API and frontend
+## Project structure
 
-```powershell
-npm --prefix Backend ci
-npm --prefix Backend run database:migrate
-npm --prefix Backend run dev
-```
+- [`Frontend/`](Frontend/) contains the React, Vite, Tailwind CSS, and MapLibre GL interface.
+- [`Backend/`](Backend/) contains the Express API and Socket.IO updates. PostgreSQL stores account and ride data, Citus distributes ride tables, PostGIS handles spatial queries, and Redis coordinates dispatch and captain availability.
 
-From the repository root in a second terminal, run the frontend.
+For frontend checks, install dependencies with `npm --prefix Frontend ci`, then run `npm --prefix Frontend run lint` and `npm --prefix Frontend run build`. The backend suite (`npm --prefix Backend test`) uses a migrated `ridemesh_test` database, a dedicated test Redis instance, and a test MongoDB connection for migration coverage.
 
-```powershell
-npm --prefix Frontend ci
-npm --prefix Frontend run dev
-```
-
-Open the app at <http://localhost:5173>. Check the API and its database and Redis connections at <http://localhost:5173/health/ready>.
-
-### Run the app in Docker Compose
-
-After starting the database and applying the migrations above, add `VITE_GEOAPIFY_API_KEY` to `Backend/.env` so Compose can pass it to the frontend build.
-
-```powershell
-docker compose --env-file Backend/.env up -d --build
-```
-
-The app is available at <http://localhost:5173> and the API at <http://localhost:9000>. Nginx proxies API and Socket.IO requests from the frontend to the backend. See the [setup guide](setup.md) for additional Compose commands.
-
-## API quick reference
-
-Send `Authorization: Bearer <token>` when calling protected routes. Ride lifecycle actions use a captain token, while fare estimates and booking use a passenger token.
-
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| POST | `/api/auth/register/passenger`, `/api/auth/register/captain` | Start registration and send an email OTP |
-| POST | `/api/auth/verify-email-otp` | Verify the OTP and finish registration |
-| POST | `/api/users/login`, `/api/captains/login` | Sign in and obtain a JWT |
-| PATCH | `/api/users/profile`, `/api/captains/profile` | Update the signed-in account's name |
-| GET | `/api/maps/get-suggestions` | Autocomplete pickup and destination addresses |
-| GET | `/api/availability/nearby` | Check nearby vehicle availability |
-| POST | `/api/fare/estimate` | Estimate fares by vehicle category |
-| POST | `/api/rides/create` | Request a ride |
-| POST | `/api/rides/confirm` | Accept a ride offer |
-| POST | `/api/rides/arrived`, `/api/rides/start-ride`, `/api/rides/end-ride` | Mark arrival, start with the ride OTP, and complete the trip |
-| GET | `/health/live`, `/health/ready` | Check API liveness and dependency readiness |
-
-See the [route definitions](Backend/src/Routes/) and [Socket.IO server](Backend/socket.js) for request validation and real-time events.
-
-## Development checks
-
-```powershell
-npm --prefix Frontend run lint
-npm --prefix Frontend run build
-npm --prefix Backend run database:status
-npm --prefix Backend run database:verify
-```
-
-Run the backend suite with `npm --prefix Backend test`. Apply migrations to the `ridemesh_test` database with `NODE_ENV=test` first, and point `REDIS_URL` at a dedicated test Redis instance. The suite clears test data and includes a MongoDB-to-PostgreSQL migration test that requires a test `MONGO_URI`.
-
-Read the [RideMesh DBMS project report](Report_file/RideMesh_DBMS_Project_Report.pdf) for more on the data model and system design.
+See the [project report](Report_file/RideMesh_DBMS_Project_Report.pdf) for the database design.
