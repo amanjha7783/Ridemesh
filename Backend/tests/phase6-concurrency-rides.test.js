@@ -13,7 +13,7 @@ import {
 import { getPgPool } from '../src/config/database.pg.js';
 import { getRedisClient, REDIS_KEYS } from '../src/services/redis.service.js';
 import { addCaptainToGeo, CAPTAIN_STATES, setCaptainPresenceState } from '../src/services/presence.service.js';
-import { pgCaptainRepository } from '../src/database/repositories/pg.repositories.js';
+import { pgCaptainRepository } from '../src/Database/repositories/pg.repositories.js';
 
 before(async () => {
   await startTestServer();

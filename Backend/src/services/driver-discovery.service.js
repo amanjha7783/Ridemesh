@@ -1,5 +1,5 @@
-import { getStorageClient } from '../database/health/db-health.service.js';
-import { pgCaptainRepository } from '../database/repositories/pg.repositories.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
+import { pgCaptainRepository } from '../Database/repositories/pg.repositories.js';
 import { CaptainModel } from '../Models/captain.model.js';
 import { RideModel } from '../Models/Ride.model.js';
 import { recordLatency } from './metrics.service.js';

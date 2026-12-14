@@ -40,11 +40,11 @@ const {
 const {
   pgCaptainRepository,
   pgPassengerRepository,
-} = await import('../src/database/repositories/pg.repositories.js');
+} = await import('../src/Database/repositories/pg.repositories.js');
 const {
   upsertCaptainLocationPostGIS,
   findEligibleNearbyCaptainsPostGIS,
-} = await import('../src/database/repositories/postgis-spatial.service.js');
+} = await import('../src/Database/repositories/postgis-spatial.service.js');
 const { reconcileRedisWithMongo } = await import('../src/services/reconciliation.service.js');
 const { addCaptainToGeo, CAPTAIN_STATES, setCaptainPresenceState } = await import(
   '../src/services/presence.service.js'

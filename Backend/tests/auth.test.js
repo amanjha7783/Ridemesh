@@ -93,6 +93,39 @@ test('Captain registration, duplicate email (409), login, and profile retrieval'
   assert.equal(profile.body.email, cap.captain.email);
 });
 
+test('Passenger and Captain can update their profile names', async () => {
+  const passenger = await registerPassenger('edit-profile');
+  const captain = await registerCaptain('edit-profile');
+
+  for (const [endpoint, token, email] of [
+    ['/api/users/profile', passenger.token, passenger.user.email],
+    ['/api/captains/profile', captain.token, captain.captain.email],
+  ]) {
+    const fullname = { firstname: 'Meera', lastname: 'Raman' };
+    const save = (names) => apiRequest(endpoint, {
+      method: 'PATCH',
+      token,
+      body: { fullname: names },
+    });
+    const invalid = await save({ firstname: '  ', lastname: 'Raman' });
+    assert.equal(invalid.status, 400);
+
+    const updated = await save(fullname);
+    assert.equal(updated.status, 200);
+    assert.deepEqual(updated.body.fullname, fullname);
+    const firstNameOnly = await save({ firstname: 'Neha' });
+    assert.equal(firstNameOnly.status, 200);
+    assert.deepEqual(firstNameOnly.body.fullname, { firstname: 'Neha', lastname: 'Raman' });
+
+    const clearedLastName = await save({ firstname: 'Neha', lastname: '' });
+    assert.equal(clearedLastName.status, 200);
+    assert.deepEqual(clearedLastName.body.fullname, { firstname: 'Neha' });
+    const profile = await apiRequest(endpoint, { token });
+    assert.deepEqual(profile.body.fullname, { firstname: 'Neha' });
+    assert.equal(profile.body.email, email);
+  }
+});
+
 test('Auth middleware returns 401 for missing, invalid, expired, blacklisted, and deleted accounts', async () => {
   const missing = await apiRequest('/api/users/profile');
   assert.equal(missing.status, 401);

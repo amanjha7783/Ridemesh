@@ -10,6 +10,7 @@ import {
   Captainlogout,
 } from '../Controllers/captain.controller.js';
 import { authCapatain } from '../middlewares/auth.middleware.js';
+import { profileNameValidators, updateProfileName } from '../Controllers/profile.controller.js';
 import { createRateLimiter } from '../middlewares/rateLimit.middleware.js';
 import { getCanonicalVehicleCapacity } from '../config/vehicle.config.js';
 import { assertValidIndianPlateOrThrow } from '../services/vehicleValidation.service.js';
@@ -108,6 +109,7 @@ CaptainRouter.post(
 );
 
 CaptainRouter.get('/profile', authCapatain, GetCaptainProfile);
+CaptainRouter.patch('/profile', authCapatain, profileNameValidators, updateProfileName);
 
 CaptainRouter.patch(
   '/status',

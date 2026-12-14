@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo.jsx';
 import { Button } from '../components/common/Button.jsx';
+import { RideMeshPhoto } from '../components/common/RideMeshPhoto.jsx';
 
 export const CaptainWelcome = () => {
   return (
@@ -30,6 +31,8 @@ export const CaptainWelcome = () => {
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Welcome
           </Link>
+
+          <RideMeshPhoto />
 
           <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
             Captain Operations Portal

@@ -4,9 +4,35 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { LocateFixed, Navigation, WifiOff } from 'lucide-react';
 
 const DEFAULT_CENTER = [77.5946, 12.9716];
+const OSM_ATTRIBUTION = '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>';
+const OSM_TILES = {
+  type: 'raster',
+  tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+  tileSize: 256,
+  maxzoom: 19,
+  attribution: OSM_ATTRIBUTION,
+};
+const GEOAPIFY_API_KEY = import.meta.env.VITE_GEOAPIFY_API_KEY?.trim();
+const BASEMAP = GEOAPIFY_API_KEY
+  ? {
+      ...OSM_TILES,
+      tiles: [`https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`],
+      attribution: `${OSM_ATTRIBUTION} · <a href="https://www.geoapify.com/">Geoapify</a>`,
+    }
+  : OSM_TILES;
+const MAP_STYLE = {
+  version: 8,
+  sources: { basemap: BASEMAP },
+  layers: [
+    { id: 'background', type: 'background', paint: { 'background-color': '#F5F6F8' } },
+    { id: 'basemap', type: 'raster', source: 'basemap' },
+  ],
+};
 
 const isValidCoord = (coord) =>
   coord &&
+  coord.lat != null &&
+  coord.lng != null &&
   Number.isFinite(Number(coord.lat)) &&
   Number.isFinite(Number(coord.lng)) &&
   Number(coord.lat) >= -90 &&
@@ -98,6 +124,7 @@ export const LiveTracking = ({
   routeGeometry = null,
   routePhase = null,
   routeMeta = null,
+  fitAboveSheet = true,
   availabilityCells = [],
   heightClass = 'h-[50vh]',
   roundedClass = '',
@@ -115,18 +142,23 @@ export const LiveTracking = ({
   });
   const hasFittedInitialRef = useRef(false);
 
-  const styleReadyRef = useRef(false);
-  const initialCoordsRef = useRef(
-    isValidCoord(userLocation)
-      ? [Number(userLocation.lng), Number(userLocation.lat)]
-      : isValidCoord(captainLocation)
-        ? [Number(captainLocation.lng), Number(captainLocation.lat)]
-        : DEFAULT_CENTER
-  );
+  const initialLocation = [pickupCoordsProp, captainLocation, userLocation, destinationCoordsProp]
+    .find(isValidCoord);
+  const initialCoordsRef = useRef(initialLocation
+    ? [Number(initialLocation.lng), Number(initialLocation.lat)]
+    : DEFAULT_CENTER);
   const [styleReady, setStyleReady] = useState(false);
   const [geocodedPickupCoords, setGeocodedPickupCoords] = useState(null);
   const [geocodedDestinationCoords, setGeocodedDestinationCoords] = useState(null);
   const [mapLoadError, setMapLoadError] = useState(false);
+  const [tilesUnavailable, setTilesUnavailable] = useState(false);
+  const routePoints = useMemo(() => {
+    const geometry = routeGeometry?.type === 'Feature' ? routeGeometry.geometry : routeGeometry;
+    const points = geometry?.type === 'MultiLineString'
+      ? geometry.coordinates.flat()
+      : geometry?.coordinates ?? [];
+    return points.filter(([lng, lat]) => isValidCoord({ lat, lng }));
+  }, [routeGeometry]);
 
   const propPickLat = pickupCoordsProp?.lat;
   const propPickLng = pickupCoordsProp?.lng;
@@ -146,26 +178,6 @@ export const LiveTracking = ({
     return geocodedDestinationCoords;
   }, [propDestLat, propDestLng, geocodedDestinationCoords]);
 
-  const GEOAPIFY_API_KEY = import.meta.env.VITE_GEOAPIFY_API_KEY;
-
-  const mapStyleUrl = useMemo(() => {
-    if (!GEOAPIFY_API_KEY) {
-      return {
-        version: 8,
-        sources: {
-          osm: {
-            type: 'raster',
-            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-            tileSize: 256,
-            attribution: '© OpenStreetMap contributors',
-          },
-        },
-        layers: [{ id: 'osm-tiles', type: 'raster', source: 'osm' }],
-      };
-    }
-    return `https://maps.geoapify.com/v1/styles/osm-bright/style.json?apiKey=${GEOAPIFY_API_KEY}`;
-  }, [GEOAPIFY_API_KEY]);
-
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return undefined;
 
@@ -175,16 +187,17 @@ export const LiveTracking = ({
     try {
       map = new maplibregl.Map({
         container: mapContainerRef.current,
-        style: mapStyleUrl,
+        style: MAP_STYLE,
         center: initialCenter,
         zoom: 14,
         attributionControl: false,
       });
 
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+      map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-left');
       mapRef.current = map;
 
-      map.on('load', () => {
+      map.on('style.load', () => {
         if (!map.getSource('user-accuracy')) {
           map.addSource('user-accuracy', {
             type: 'geojson',
@@ -224,12 +237,30 @@ export const LiveTracking = ({
             paint: { 'line-color': '#17243A', 'line-width': 5, 'line-opacity': 0.95 },
           });
         }
-        styleReadyRef.current = true;
         setStyleReady(true);
       });
 
-      map.on('error', () => {
-        if (!styleReadyRef.current) setMapLoadError(true);
+      let usingFallback = BASEMAP === OSM_TILES;
+      map.on('error', ({ sourceId }) => {
+        if (sourceId !== 'basemap') return;
+        if (usingFallback) {
+          setTilesUnavailable(true);
+          return;
+        }
+
+        usingFallback = true;
+        map.removeLayer('basemap');
+        map.removeSource('basemap');
+        map.addSource('basemap', OSM_TILES);
+        map.addLayer(
+          { id: 'basemap', type: 'raster', source: 'basemap' },
+          map.getLayer('user-accuracy-fill') ? 'user-accuracy-fill' : undefined
+        );
+      });
+      map.on('sourcedata', ({ sourceId, isSourceLoaded, sourceDataType }) => {
+        if (sourceId === 'basemap' && isSourceLoaded && sourceDataType === 'content') {
+          setTilesUnavailable(false);
+        }
       });
     } catch {
       setMapLoadError(true);
@@ -260,10 +291,9 @@ export const LiveTracking = ({
         mapRef.current.remove();
         mapRef.current = null;
       }
-      styleReadyRef.current = false;
       setStyleReady(false);
     };
-  }, [mapStyleUrl]);
+  }, []);
 
   // Geocode pickup & destination text only when explicit coordinates are not already supplied
   useEffect(() => {
@@ -285,7 +315,7 @@ export const LiveTracking = ({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [pickupAddress, pickupCoordsProp, GEOAPIFY_API_KEY]);
+  }, [pickupAddress, pickupCoordsProp]);
 
   useEffect(() => {
     if (isValidCoord(destinationCoordsProp) || !destinationAddress || !GEOAPIFY_API_KEY) {
@@ -306,7 +336,7 @@ export const LiveTracking = ({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [destinationAddress, destinationCoordsProp, GEOAPIFY_API_KEY]);
+  }, [destinationAddress, destinationCoordsProp]);
 
   // Plot server-computed dual-phase routeGeometry OR fallback preview Geoapify route
   useEffect(() => {
@@ -336,7 +366,7 @@ export const LiveTracking = ({
       const feature =
         routeGeometry.type === 'Feature'
           ? routeGeometry
-          : { type: 'Feature', geometry: routeGeometry };
+          : { type: 'Feature', geometry: routeGeometry, properties: {} };
       src.setData({ type: 'FeatureCollection', features: [feature] });
       return undefined;
     }
@@ -378,7 +408,6 @@ export const LiveTracking = ({
     pickupCoords,
     destinationCoords,
     captainLocation,
-    GEOAPIFY_API_KEY,
   ]);
 
   const fittedRouteKeyRef = useRef('');
@@ -453,10 +482,14 @@ export const LiveTracking = ({
     }
 
     // Fit map bounds once per route/address pair without jarring subsequent live location ticks
-    const points = [userLocation, captainLocation, pickupCoords, destinationCoords]
+    const points = [pickupCoords, destinationCoords, captainLocation]
       .filter(isValidCoord)
-      .map((p) => [Number(p.lng), Number(p.lat)]);
-    const routeKey = `${routePhase || 'idle'}:${pickupCoords?.lat || ''},${destinationCoords?.lat || ''}`;
+      .map((p) => [Number(p.lng), Number(p.lat)])
+      .concat(routePoints);
+    if ((fitAboveSheet || points.length === 0) && isValidCoord(userLocation)) {
+      points.push([Number(userLocation.lng), Number(userLocation.lat)]);
+    }
+    const routeKey = `${routePhase || 'idle'}:${pickupCoords?.lat},${pickupCoords?.lng}:${destinationCoords?.lat},${destinationCoords?.lng}:${Boolean(routePoints.length)}`;
 
     if (points.length === 1 && !hasFittedInitialRef.current) {
       map.flyTo({ center: points[0], zoom: 15, speed: 1.3 });
@@ -469,10 +502,10 @@ export const LiveTracking = ({
       const bounds = new maplibregl.LngLatBounds(points[0], points[0]);
       points.slice(1).forEach((p) => bounds.extend(p));
       const containerHeight = mapContainerRef.current?.clientHeight || 600;
-      const bottomPad = routePhase ? Math.min(380, Math.round(containerHeight * 0.56)) : 72;
-      const sheetPadding = routePhase
+      const bottomPad = Math.min(380, Math.round(containerHeight * 0.56));
+      const sheetPadding = routePhase && fitAboveSheet
         ? { top: 64, right: 64, bottom: bottomPad, left: 64 }
-        : 72;
+        : 48;
       map.fitBounds(bounds, { padding: sheetPadding, maxZoom: 15, duration: 700 });
       hasFittedInitialRef.current = true;
       fittedRouteKeyRef.current = routeKey;
@@ -485,12 +518,9 @@ export const LiveTracking = ({
     destinationCoords,
     vehicleType,
     routePhase,
+    fitAboveSheet,
+    routePoints,
   ]);
-
-  // Refit map when routePhase changes (e.g., TO_PICKUP -> TO_DESTINATION)
-  useEffect(() => {
-    hasFittedInitialRef.current = false;
-  }, [routePhase, pickupAddress, destinationAddress]);
 
   // Render privacy-safe coarse availability markers (non-exact cells)
   useEffect(() => {
@@ -520,17 +550,21 @@ export const LiveTracking = ({
   const handleRecenter = () => {
     const map = mapRef.current;
     if (!map) return;
-    const points = [captainLocation, userLocation, pickupCoords, destinationCoords]
+    const points = [pickupCoords, destinationCoords, captainLocation]
       .filter(isValidCoord)
-      .map((p) => [Number(p.lng), Number(p.lat)]);
+      .map((p) => [Number(p.lng), Number(p.lat)])
+      .concat(routePoints);
+    if ((fitAboveSheet || points.length === 0) && isValidCoord(userLocation)) {
+      points.push([Number(userLocation.lng), Number(userLocation.lat)]);
+    }
     if (points.length >= 2) {
       const bounds = new maplibregl.LngLatBounds(points[0], points[0]);
       points.slice(1).forEach((p) => bounds.extend(p));
       const containerHeight = mapContainerRef.current?.clientHeight || 600;
-      const bottomPad = routePhase ? Math.min(380, Math.round(containerHeight * 0.56)) : 72;
-      const sheetPadding = routePhase
+      const bottomPad = Math.min(380, Math.round(containerHeight * 0.56));
+      const sheetPadding = routePhase && fitAboveSheet
         ? { top: 64, right: 64, bottom: bottomPad, left: 64 }
-        : 72;
+        : 48;
       map.fitBounds(bounds, { padding: sheetPadding, maxZoom: 15, duration: 500 });
     } else if (points.length === 1) {
       map.flyTo({ center: points[0], zoom: 15, speed: 1.3 });
@@ -542,6 +576,12 @@ export const LiveTracking = ({
       className={`relative w-full min-h-[260px] ${heightClass} ${roundedClass} overflow-hidden bg-[#E2E6ED]`}
     >
       <div ref={mapContainerRef} className="w-full h-full min-h-[260px]" />
+
+      {tilesUnavailable && !mapLoadError && (
+        <p role="status" className="pointer-events-none absolute left-3 right-14 top-12 z-10 w-fit rounded-lg bg-white px-3 py-1.5 text-xs text-[#687386] shadow-rm-sm">
+          Background map unavailable
+        </p>
+      )}
 
       {routeMeta && (routeMeta.etaMinutes != null || routeMeta.distanceKm != null) && (
         <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-2 rounded-2xl border border-[#E2E6ED] bg-white/95 px-3 py-1.5 text-xs font-bold text-[#17243A] shadow-rm-sm backdrop-blur">
@@ -570,7 +610,7 @@ export const LiveTracking = ({
       )}
 
       {locationError && (
-        <div className="pointer-events-none absolute left-3 bottom-4 z-10 flex max-w-xs items-center gap-2 rounded-xl border border-[#E7A522]/40 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-[#17243A] shadow-rm-sm backdrop-blur">
+        <div className="pointer-events-none absolute bottom-8 left-3 right-14 z-10 flex w-fit max-w-xs items-center gap-2 rounded-xl border border-[#E7A522]/40 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-[#17243A] shadow-rm-sm backdrop-blur">
           <WifiOff className="h-3.5 w-3.5 text-[#E7A522] shrink-0" />
           <span className="truncate">{locationError}</span>
         </div>
@@ -578,10 +618,7 @@ export const LiveTracking = ({
 
       {mapLoadError && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#F5F6F8] p-6 text-center">
-          <p className="text-sm font-bold text-[#17243A]">Map preview unavailable</p>
-          <p className="mt-1 text-xs text-[#687386]">
-            Continue using location search and ride controls below.
-          </p>
+          <p className="text-sm font-bold text-[#17243A]">Interactive map unavailable</p>
         </div>
       )}
     </div>

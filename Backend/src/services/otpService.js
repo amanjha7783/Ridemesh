@@ -2,11 +2,11 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { getPgPool, withPgTransaction } from '../config/database.pg.js';
-import { getStorageClient } from '../database/health/db-health.service.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
 import {
   pgCaptainRepository,
   pgPassengerRepository,
-} from '../database/repositories/pg.repositories.js';
+} from '../Database/repositories/pg.repositories.js';
 import { getCanonicalVehicleCapacity } from '../config/vehicle.config.js';
 import {
   assertValidIndianPlateOrThrow,

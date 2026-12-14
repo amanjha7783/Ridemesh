@@ -2,14 +2,14 @@ import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { withPgTransaction, getPgPool } from '../config/database.pg.js';
-import { getStorageClient } from '../database/health/db-health.service.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
 import {
   pgAuthSecurityRepository,
   pgCaptainRepository,
   pgPassengerRepository,
   pgTokenRepository,
   sha256Hex,
-} from '../database/repositories/pg.repositories.js';
+} from '../Database/repositories/pg.repositories.js';
 import { blackListToken } from '../Models/blackListToken.model.js';
 import { CaptainModel } from '../Models/captain.model.js';
 import { PasswordResetOtpModel } from '../Models/PasswordResetOtp.model.js';

@@ -13,7 +13,7 @@ import { connectPostgres, disconnectPostgres, getPgPool } from '../src/config/da
 import { RideModel } from '../src/Models/Ride.model.js';
 import { CaptainModel } from '../src/Models/captain.model.js';
 import { userModel } from '../src/Models/user.model.js';
-import { findEligibleNearbyCaptainsPostGIS } from '../src/database/repositories/postgis-spatial.service.js';
+import { findEligibleNearbyCaptainsPostGIS } from '../src/Database/repositories/postgis-spatial.service.js';
 
 process.env.NODE_ENV = 'test';
 dotenv.config({ path: new URL('../.env', import.meta.url) });

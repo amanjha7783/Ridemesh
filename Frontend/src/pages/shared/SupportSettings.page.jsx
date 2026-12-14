@@ -22,8 +22,8 @@ import {
 } from '../../services/api.js';
 
 export const SupportSettingsPage = ({ role = 'user', mode = 'support' }) => {
-  const { user } = useContext(UserDataContext);
-  const { captain } = useContext(CaptainDataContext);
+  const { user, setuser } = useContext(UserDataContext);
+  const { captain, setCaptain } = useContext(CaptainDataContext);
   const { isConnected } = useContext(SocketContext);
   const { permissionState } = useDeviceLocation({ enabled: false });
   const toast = useToast();
@@ -32,11 +32,40 @@ export const SupportSettingsPage = ({ role = 'user', mode = 'support' }) => {
   const backTo = role === 'captain' ? '/captain-profile' : '/user-profile';
   const account = role === 'captain' ? captain : user;
 
+  const [profileError, setProfileError] = useState('');
+  const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [pwError, setPwError] = useState('');
   const [pwSubmitting, setPwSubmitting] = useState(false);
+
+  const handleUpdateProfile = async (event) => {
+    event.preventDefault();
+    if (profileSubmitting) return;
+    const fields = new FormData(event.currentTarget);
+    const updateProfile = role === 'captain' ? authService.updateCaptainProfile : authService.updateUserProfile;
+    const setAccount = role === 'captain' ? setCaptain : setuser;
+
+    setProfileError('');
+    setProfileSubmitting(true);
+    try {
+      const { data } = await updateProfile({
+        fullname: {
+          firstname: fields.get('firstname').trim(),
+          lastname: fields.get('lastname').trim(),
+        },
+      });
+      setAccount((current) => current?._id === account?._id
+        ? { ...current, fullname: data.fullname }
+        : current);
+      toast.success('Profile updated.');
+    } catch (error) {
+      setProfileError(getApiErrorMessage(error, 'Could not update your profile.'));
+    } finally {
+      setProfileSubmitting(false);
+    }
+  };
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
@@ -110,38 +139,41 @@ export const SupportSettingsPage = ({ role = 'user', mode = 'support' }) => {
         </Link>
 
         {mode === 'edit-profile' && (
-          <>
-            <AwaitingBackendBanner
-              feature="Profile Updates"
-              endpointHint={
-                role === 'captain'
-                  ? 'PATCH /api/captains/profile'
-                  : 'PATCH /api/users/profile'
-              }
-            />
-            <Card padding="p-5" className="space-y-3">
+          <Card padding="p-5">
+            <form key={account?._id} className="space-y-3" onSubmit={handleUpdateProfile}>
+              {profileError && <p role="alert" className="text-sm text-[#DC4545]">{profileError}</p>}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   label="First name"
+                  name="firstname"
+                  autoComplete="given-name"
+                  required
+                  minLength={3}
+                  maxLength={120}
                   defaultValue={account?.fullname?.firstname || ''}
-                  disabled
+                  readOnly={profileSubmitting}
                 />
                 <Input
-                  label="Last name"
+                  label="Last name (optional)"
+                  name="lastname"
+                  autoComplete="family-name"
+                  minLength={3}
+                  maxLength={120}
                   defaultValue={account?.fullname?.lastname || ''}
-                  disabled
+                  readOnly={profileSubmitting}
                 />
               </div>
               <Input
                 label="Email"
-                defaultValue={account?.email || ''}
-                disabled
+                type="email"
+                value={account?.email || ''}
+                readOnly
               />
-              <Button fullWidth disabled variant="outline">
-                Save Changes (Awaiting Backend)
+              <Button type="submit" fullWidth loading={profileSubmitting}>
+                Save Changes
               </Button>
-            </Card>
-          </>
+            </form>
+          </Card>
         )}
 
         {mode === 'settings' && (

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const BASE_URL = import.meta.env.VITE_BASE_URL || '';
+export const BASE_URL = import.meta.env.VITE_BASE_URL?.trim() || '';
 
 export const USER_TOKEN_KEY = 'userToken';
 export const CAPTAIN_TOKEN_KEY = 'captainToken';
@@ -40,21 +40,28 @@ captainApi.interceptors.request.use((config) => {
 
 export const getApiErrorMessage = (error, fallback = 'Something went wrong. Please try again.') => {
   if (!error) return fallback;
-  if (error.code === 'ECONNABORTED') {
-    return 'Request timed out. Please check your connection and try again.';
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+    return 'The RideMesh server took too long to respond. Please try again.';
   }
   if (!error.response) {
-    return 'Unable to reach server. Please verify your internet connection.';
+    if (axios.isCancel(error) || (!error.request && error.code !== 'ERR_NETWORK')) return fallback;
+    return globalThis.navigator?.onLine === false
+      ? 'Your device is offline. Reconnect and try again.'
+      : 'Could not reach the RideMesh server. Please try again shortly.';
   }
   const data = error.response.data;
   if (Array.isArray(data?.errors) && data.errors.length > 0) {
-    return data.errors.map((e) => e.msg || e.message).filter(Boolean).join(', ');
+    const messages = data.errors.map((entry) => entry?.msg || entry?.message).filter(Boolean);
+    if (messages.length > 0) return messages.join(', ');
   }
   if (typeof data?.message === 'string' && data.message.trim()) {
     return data.message;
   }
   if (typeof data?.error === 'string' && data.error.trim()) {
     return data.error;
+  }
+  if ([502, 503, 504].includes(error.response.status)) {
+    return 'The RideMesh server is unavailable. Please try again shortly.';
   }
   return fallback;
 };
@@ -63,11 +70,13 @@ export const authService = {
   userLogin: (payload) => publicApi.post('/api/users/login', payload),
   userRegister: (payload) => publicApi.post('/api/auth/register/passenger', payload),
   userProfile: () => userApi.get('/api/users/profile'),
+  updateUserProfile: (payload) => userApi.patch('/api/users/profile', payload),
   userLogout: () => userApi.get('/api/users/logout'),
 
   captainLogin: (payload) => publicApi.post('/api/captains/login', payload),
   captainRegister: (payload) => publicApi.post('/api/auth/register/captain', payload),
   captainProfile: () => captainApi.get('/api/captains/profile'),
+  updateCaptainProfile: (payload) => captainApi.patch('/api/captains/profile', payload),
   updateCaptainStatus: (status, location = null) =>
     captainApi.patch('/api/captains/status', {
       status,
@@ -157,10 +166,11 @@ export const rideService = {
     captainApi.post('/api/rides/start-ride', { rideId, otp }),
   endRide: (rideId) =>
     captainApi.post('/api/rides/end-ride', { rideId }),
-  getRideById: (rideId, role = 'user') =>
-    (role === 'captain' ? captainApi : userApi).get(`/api/rides/${rideId}`),
-  getRideRoute: (rideId, role = 'user', origin = null) =>
+  getRideById: (rideId, role = 'user', signal) =>
+    (role === 'captain' ? captainApi : userApi).get(`/api/rides/${rideId}`, { signal }),
+  getRideRoute: (rideId, role = 'user', origin = null, signal) =>
     (role === 'captain' ? captainApi : userApi).get(`/api/rides/${rideId}/route`, {
+      signal,
       params:
         origin?.lat != null && origin?.lng != null
           ? { originLat: origin.lat, originLng: origin.lng }

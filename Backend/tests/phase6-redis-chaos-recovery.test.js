@@ -16,7 +16,7 @@ import {
   calculateDistanceMetersPostGIS,
   findEligibleNearbyCaptainsPostGIS,
   upsertCaptainLocationPostGIS,
-} from '../src/database/repositories/postgis-spatial.service.js';
+} from '../src/Database/repositories/postgis-spatial.service.js';
 import {
   connectRedis,
   disconnectRedis,

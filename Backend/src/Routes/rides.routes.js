@@ -20,7 +20,7 @@ import {
 } from '../Controllers/ride.controller.js';
 import { authAnyAccount, authCapatain, authUser } from '../middlewares/auth.middleware.js';
 import { createRateLimiter } from '../middlewares/rateLimit.middleware.js';
-import { ENTITY_ID_REGEX } from '../database/repositories/pg.repositories.js';
+import { ENTITY_ID_REGEX } from '../Database/repositories/pg.repositories.js';
 
 export const RideRouter = express.Router();
 

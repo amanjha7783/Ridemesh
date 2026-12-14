@@ -16,7 +16,7 @@ import {
   getApiErrorMessage,
   rideService,
 } from '../services/api.js';
-import { haversineKm } from '../utils/ride.utils.js';
+import { haversineKm, nextCaptainPositionSequence } from '../utils/ride.utils.js';
 
 export const CapatainHome = () => {
   const [isOnline, setIsOnline] = useState(true);
@@ -29,7 +29,6 @@ export const CapatainHome = () => {
   const [userLiveLocation, setUserLiveLocation] = useState(null);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [activeRoute, setActiveRoute] = useState(null);
-  const locationSeqRef = useRef(0);
   const lastRouteFetchAtRef = useRef(0);
   const hasRouteRef = useRef(false);
 
@@ -103,7 +102,6 @@ export const CapatainHome = () => {
       if (socket.connected) {
         socket.emit('captain-heartbeat');
         if (latestCoordsRef.current) {
-          locationSeqRef.current += 1;
           socket.emit('captain:location:update', {
             userId: captain._id,
             rideId: activeRideIdRef.current || undefined,
@@ -111,7 +109,7 @@ export const CapatainHome = () => {
               lat: latestCoordsRef.current.lat,
               lng: latestCoordsRef.current.lng,
             },
-            seq: locationSeqRef.current,
+            seq: nextCaptainPositionSequence(),
             ts: Date.now(),
           });
         }
@@ -179,12 +177,11 @@ export const CapatainHome = () => {
   // Broadcast captain GPS location when online with monotonic seq
   useEffect(() => {
     if (!socket || !captain?._id || !captainCoords || !isOnline) return;
-    locationSeqRef.current += 1;
     socket.emit('captain:location:update', {
       userId: captain._id,
       rideId: confirmOtpOpen ? ride?._id : undefined,
       location: { lat: captainCoords.lat, lng: captainCoords.lng },
-      seq: locationSeqRef.current,
+      seq: nextCaptainPositionSequence(),
       ts: Date.now(),
     });
   }, [socket, captain?._id, captainCoords, isOnline, confirmOtpOpen, ride?._id]);

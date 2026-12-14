@@ -1609,6 +1609,25 @@ export const pgRideRepository = {
   },
 };
 
+export const updatePgAccountName = async (userId, firstname, lastname) => {
+  const { rows } = await getPgPool({ admin: false }).query(
+    `
+    UPDATE users
+    SET first_name = $2,
+        last_name = CASE WHEN $3::text IS NULL THEN last_name ELSE NULLIF($3, '') END,
+        updated_at = NOW()
+    WHERE id = $1 AND deleted_at IS NULL AND account_status = 'active'
+    RETURNING first_name, last_name
+    `,
+    [userId, firstname, lastname ?? null]
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    fullname: { firstname: row.first_name, ...(row.last_name ? { lastname: row.last_name } : {}) },
+  };
+};
+
 export const pgAuthSecurityRepository = {
   async findAccountWithPasswordById({ id, accountType }) {
     const table = accountType === 'captain' ? 'captains' : 'passengers';

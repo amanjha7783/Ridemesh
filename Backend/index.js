@@ -1,10 +1,10 @@
+import 'dotenv/config';
 import http from 'node:http';
-import dotenv from 'dotenv';
-import { ConnectDB } from './src/database/database.connect.js';
+import { ConnectDB } from './src/Database/database.connect.js';
 import { connectPostgres, disconnectPostgres } from './src/config/database.pg.js';
-import { getStorageClient } from './src/database/health/db-health.service.js';
+import { getStorageClient } from './src/Database/health/db-health.service.js';
 import { app } from './app.js';
-import { initializeSocket } from './socket.js';
+import { closeSocketAdapter, initializeSocket } from './socket.js';
 import { connectRedis, disconnectRedis } from './src/services/redis.service.js';
 import {
   reconcileRedisWithMongo,
@@ -14,8 +14,6 @@ import {
 import { cleanupExpiredPendingRegistrations } from './src/services/otpService.js';
 import { validateSmtpConfiguration } from './src/services/emailService.js';
 import { logger } from './src/utils/logger.js';
-
-dotenv.config();
 
 const port = process.env.PORT || 8000;
 
@@ -56,21 +54,25 @@ async function bootstrap() {
   otpCleanupTimer.unref?.();
 
   const server = http.createServer(app);
-  await initializeSocket(server);
+  const socketServer = await initializeSocket(server);
 
   server.on('error', (error) => {
     logger.error('HTTP server error', { error });
     process.exit(1);
   });
 
+  let shuttingDown = false;
   const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     logger.info('Shutting down RideMesh backend cleanly', { signal });
     stopReconciliationScheduler();
-    server.close(async () => {
-      await disconnectRedis().catch(() => {});
-      await disconnectPostgres().catch(() => {});
-      process.exit(0);
-    });
+    clearInterval(otpCleanupTimer);
+    await new Promise((resolve) => socketServer.close(resolve));
+    await closeSocketAdapter();
+    await disconnectRedis();
+    await disconnectPostgres();
+    process.exit(0);
   };
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));
@@ -82,6 +84,9 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
+  if (getStorageClient() === 'postgres' && err?.code === '28P01') {
+    logger.error('PostgreSQL rejected the application login. Check DATABASE_URL or the POSTGRES_APP credentials in Backend/.env.');
+  }
   logger.error('Failed to start RideMesh backend', { error: err });
   process.exit(1);
 });

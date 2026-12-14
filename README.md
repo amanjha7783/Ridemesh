@@ -38,12 +38,12 @@ Copy-Item Frontend/.env.sample Frontend/.env
 | File | Settings |
 | --- | --- |
 | [Backend/.env.sample](Backend/.env.sample) | Set `JWT_SECRET` and `GEOAPIFY_API_KEY`. Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURE`, `EMAIL_USER`, `EMAIL_PASS`, and `EMAIL_FROM` for account verification and password recovery. |
-| [Backend/.env.sample](Backend/.env.sample) | Keep `DB_CLIENT=postgres`. Set the `POSTGRES_*` values for your database and `REDIS_URL` for Redis. Clear the sample `DATABASE_URL` to use those connection settings, and clear the placeholder `MONGO_URI` for a PostgreSQL-only setup. |
-| [Frontend/.env.sample](Frontend/.env.sample) | Set `VITE_BASE_URL=http://localhost:8000` for local development and set `VITE_GEOAPIFY_API_KEY` for map tiles. |
+| [Backend/.env.sample](Backend/.env.sample) | For PostgreSQL, set `DB_CLIENT=postgres` and configure `POSTGRES_*` or `DATABASE_URL`. For MongoDB development, set `DB_CLIENT=mongo` and `MONGO_URI`. Both modes use `REDIS_URL` for dispatch and tracking. |
+| [Frontend/.env.sample](Frontend/.env.sample) | Leave `VITE_BASE_URL` empty for the local proxy and set `VITE_GEOAPIFY_API_KEY` for map tiles. If the backend uses a different port from 8000, set `RIDEMESH_API_TARGET` to its origin. |
 
 ### Start the database and Redis
 
-Skip this step if you already have PostgreSQL with Citus and PostGIS and a Redis instance. The Compose build expects `infrastructure/citus-postgis/Dockerfile` and its database initialization script. Supply that build context before using Compose on a fresh checkout of `main`, which excludes these files.
+Skip this step if you already have PostgreSQL with Citus and PostGIS and a Redis instance.
 
 ```powershell
 docker compose --env-file Backend/.env build pg_coordinator
@@ -53,8 +53,6 @@ docker compose --env-file Backend/.env up -d --wait redis pg_coordinator
 Compose starts the coordinator and three Citus workers. The coordinator is available at `127.0.0.1:5432` by default, and Redis is available at `127.0.0.1:6379`. For a separate Citus cluster, set `CITUS_WORKERS` to the worker addresses, or set `CITUS_SKIP_DISTRIBUTION=true` for a single-node development database.
 
 ### Start the API and frontend
-
-On a case-sensitive filesystem, use the directory name `Backend/src/database/` to match the backend imports. Some checkouts use `Backend/src/Database/`.
 
 ```powershell
 npm --prefix Backend ci
@@ -69,11 +67,11 @@ npm --prefix Frontend ci
 npm --prefix Frontend run dev
 ```
 
-Open the app at <http://localhost:5173>. Check the API and its database and Redis connections at <http://localhost:8000/health/ready>.
+Open the app at <http://localhost:5173>. Check the API and its database and Redis connections at <http://localhost:5173/health/ready>.
 
 ### Run the app in Docker Compose
 
-After starting the database and applying the migrations above, add `VITE_GEOAPIFY_API_KEY` to `Backend/.env` so Compose can pass it to the frontend build. The backend image also requires the lowercase `Backend/src/database/` directory.
+After starting the database and applying the migrations above, add `VITE_GEOAPIFY_API_KEY` to `Backend/.env` so Compose can pass it to the frontend build.
 
 ```powershell
 docker compose --env-file Backend/.env up -d --build
@@ -90,6 +88,7 @@ Send `Authorization: Bearer <token>` when calling protected routes. Ride lifecyc
 | POST | `/api/auth/register/passenger`, `/api/auth/register/captain` | Start registration and send an email OTP |
 | POST | `/api/auth/verify-email-otp` | Verify the OTP and finish registration |
 | POST | `/api/users/login`, `/api/captains/login` | Sign in and obtain a JWT |
+| PATCH | `/api/users/profile`, `/api/captains/profile` | Update the signed-in account's name |
 | GET | `/api/maps/get-suggestions` | Autocomplete pickup and destination addresses |
 | GET | `/api/availability/nearby` | Check nearby vehicle availability |
 | POST | `/api/fare/estimate` | Estimate fares by vehicle category |

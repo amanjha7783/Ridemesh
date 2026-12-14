@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { getCanonicalVehicleCapacity } from '../config/vehicle.config.js';
-import { getStorageClient } from '../database/health/db-health.service.js';
-import { pgCaptainRepository, pgRideRepository } from '../database/repositories/pg.repositories.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
+import { pgCaptainRepository, pgRideRepository } from '../Database/repositories/pg.repositories.js';
 import { RideModel } from '../Models/Ride.model.js';
 import { GetDistanceTime, GetRouteBetweenPoints } from './maps.service.js';
 import {

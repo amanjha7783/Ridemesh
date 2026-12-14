@@ -1,5 +1,5 @@
-import { getStorageClient } from '../database/health/db-health.service.js';
-import { pgRideRepository } from '../database/repositories/pg.repositories.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
+import { pgRideRepository } from '../Database/repositories/pg.repositories.js';
 import { RideModel } from '../Models/Ride.model.js';
 import { emitToCaptain, emitToUser } from '../../socket.js';
 import { logger } from '../utils/logger.js';

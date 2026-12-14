@@ -2,6 +2,7 @@ import { ArrowRight, Car } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../components/common/BrandLogo.jsx';
 import { Button } from '../components/common/Button.jsx';
+import { RideMeshPhoto } from '../components/common/RideMeshPhoto.jsx';
 
 export const Starter = () => {
   return (
@@ -21,6 +22,8 @@ export const Starter = () => {
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-8 sm:px-6 lg:grid lg:grid-cols-12 lg:items-center lg:gap-10">
         <div className="lg:col-span-6 space-y-4">
+          <RideMeshPhoto />
+
           <p className="text-xs font-bold uppercase tracking-wider text-[#687386]">
             Urban Mobility Platform
           </p>

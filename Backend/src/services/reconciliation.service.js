@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
 import { getPgPool } from '../config/database.pg.js';
-import { getStorageClient } from '../database/health/db-health.service.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
 import {
   isMongoId,
   isUuid,
   pgRideRepository,
-} from '../database/repositories/pg.repositories.js';
+} from '../Database/repositories/pg.repositories.js';
 import { CaptainModel } from '../Models/captain.model.js';
 import { RideModel } from '../Models/Ride.model.js';
 import { logger } from '../utils/logger.js';

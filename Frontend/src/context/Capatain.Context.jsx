@@ -14,23 +14,28 @@ const CaptainContext = ({ children }) => {
 
   const updateCaptain = useCallback(async () => {
     const token = localStorage.getItem(CAPTAIN_TOKEN_KEY);
+    seterror(null);
     if (!token) {
       setCaptain(null);
       setisloading(false);
       return;
     }
     setisloading(true);
-    seterror(null);
     try {
       const response = await authService.captainProfile();
+      if (localStorage.getItem(CAPTAIN_TOKEN_KEY) !== token) return;
       setCaptain(response.data || null);
       if (!response.data) {
         localStorage.removeItem(CAPTAIN_TOKEN_KEY);
       }
     } catch (err) {
-      seterror(getApiErrorMessage(err, 'Session expired. Please sign in again.'));
-      localStorage.removeItem(CAPTAIN_TOKEN_KEY);
-      setCaptain(null);
+      if (localStorage.getItem(CAPTAIN_TOKEN_KEY) !== token) return;
+      if ([401, 403].includes(err.response?.status)) {
+        localStorage.removeItem(CAPTAIN_TOKEN_KEY);
+        setCaptain(null);
+      } else {
+        seterror(getApiErrorMessage(err, 'Could not load your Captain session.'));
+      }
     } finally {
       setisloading(false);
     }
@@ -40,8 +45,7 @@ const CaptainContext = ({ children }) => {
     try {
       await authService.captainLogout();
     } catch {
-      // Backend /api/captains/logout currently fails due to missing blackListToken import;
-      // always clear local session cleanly so captain is logged out on client.
+      // Clear the local session even if the server cannot process the logout.
     } finally {
       localStorage.removeItem(CAPTAIN_TOKEN_KEY);
       sessionStorage.removeItem(CAPTAIN_ACTIVE_RIDE_KEY);

@@ -4,14 +4,14 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon -r dotenv/config --experimental-json-modules index.js",
+    "dev": "nodemon index.js",
     "start": "node index.js",
     "test": "node scripts/run-tests-sequential.js",
-    "database:migrate": "node src/database/migrations/runner.js up",
-    "database:rollback": "node src/database/migrations/runner.js down",
-    "database:status": "node src/database/migrations/runner.js status",
-    "database:seed": "node src/database/seeds/seed.js",
-    "database:verify": "node src/database/health/verify-cluster.js"
+    "database:migrate": "node src/Database/migrations/runner.js up",
+    "database:rollback": "node src/Database/migrations/runner.js down",
+    "database:status": "node src/Database/migrations/runner.js status",
+    "database:seed": "node src/Database/seeds/seed.js",
+    "database:verify": "node src/Database/health/verify-cluster.js"
   },
   "keywords": [],
   "author": "",

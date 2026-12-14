@@ -24,6 +24,22 @@ export const formatDuration = (minutes) => {
   return rem ? `${hrs}h ${rem}m` : `${hrs}h`;
 };
 
+export const formatTripTime = (elapsedMs) => {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return null;
+  const seconds = Math.floor(elapsedMs / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const remainder = String(seconds % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
+};
+
+let captainPositionSequence = 0;
+
+export const nextCaptainPositionSequence = () => {
+  captainPositionSequence = Math.max(Date.now(), captainPositionSequence + 1);
+  return captainPositionSequence;
+};
+
 export const normalizeLocation = (point) => {
   if (!point) return null;
   const latCandidate = point.lat ?? point.latitude ?? point[1];

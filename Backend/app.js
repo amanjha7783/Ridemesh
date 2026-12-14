@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { createCorsOptions } from './src/config/cors.config.js';
-import { getDatabaseHealthReport, getStorageClient } from './src/database/health/db-health.service.js';
+import { getDatabaseHealthReport, getStorageClient } from './src/Database/health/db-health.service.js';
 import { getCitusWorkerHealth, getPgPoolStats, pingPostgres } from './src/config/database.pg.js';
 import { requestIdMiddleware } from './src/middlewares/requestId.middleware.js';
 import { securityHeadersMiddleware } from './src/middlewares/securityHeaders.middleware.js';

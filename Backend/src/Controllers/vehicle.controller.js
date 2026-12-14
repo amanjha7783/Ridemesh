@@ -1,6 +1,6 @@
 import { validationResult } from 'express-validator';
-import { getStorageClient } from '../database/health/db-health.service.js';
-import { pgCaptainRepository } from '../database/repositories/pg.repositories.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
+import { pgCaptainRepository } from '../Database/repositories/pg.repositories.js';
 import { CaptainModel } from '../Models/captain.model.js';
 import { VehicleVerificationAuditModel } from '../Models/VehicleVerificationAudit.model.js';
 import {

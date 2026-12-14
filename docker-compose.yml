@@ -3,7 +3,7 @@ services:
     image: redis:7-alpine
     container_name: ridemesh-redis
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
@@ -178,7 +178,7 @@ services:
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-ridemesh_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-ridemesh_dev_app_pw}
       REDIS_URL: redis://redis:6379
-      CORS_ORIGIN: http://localhost:5173,http://127.0.0.1:5173
+      CORS_ORIGIN: "${RIDEMESH_CORS_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173},http://127.0.0.1:${FRONTEND_PORT:-5173},http://localhost:5174,http://127.0.0.1:5174}"
     networks:
       - ridemesh-net
     depends_on:

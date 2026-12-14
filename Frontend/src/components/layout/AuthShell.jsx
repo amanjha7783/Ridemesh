@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../common/BrandLogo.jsx';
+import { RideMeshPhoto } from '../common/RideMeshPhoto.jsx';
 
 export const AuthShell = ({
   title,
@@ -18,6 +19,8 @@ export const AuthShell = ({
         </div>
 
         <div className="rounded-3xl border border-[#E2E6ED] bg-white p-5 sm:p-7 shadow-rm-md">
+          <RideMeshPhoto compact />
+
           <div className="mb-5">
             <h1 className="text-2xl font-extrabold tracking-tight text-[#17243A]">
               {title}

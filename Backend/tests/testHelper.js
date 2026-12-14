@@ -33,7 +33,7 @@ const { clearLocationThrottleForTests } = await import(
 );
 const { resetMetricsForTests } = await import('../src/services/metrics.service.js');
 const { connectPostgres, disconnectPostgres, getPgPool } = await import('../src/config/database.pg.js');
-const { getStorageClient } = await import('../src/database/health/db-health.service.js');
+const { getStorageClient } = await import('../src/Database/health/db-health.service.js');
 const {
   pgCaptainRepository,
   pgRideRepository,
@@ -41,7 +41,7 @@ const {
   resolveRideWhere,
   isUuid,
   isMongoId,
-} = await import('../src/database/repositories/pg.repositories.js');
+} = await import('../src/Database/repositories/pg.repositories.js');
 const { userModel } = await import('../src/Models/user.model.js');
 const { CaptainModel } = await import('../src/Models/captain.model.js');
 const { RideModel } = await import('../src/Models/Ride.model.js');
@@ -177,7 +177,7 @@ export const stopTestServer = async () => {
   clearLocationThrottleForTests();
   resetMetricsForTests();
   if (io) {
-    io.disconnectSockets?.(true);
+    io.local.disconnectSockets(true);
     await new Promise((resolve) => setTimeout(resolve, 80));
     await Promise.race([
       new Promise((resolve) => io.close(resolve)),

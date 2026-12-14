@@ -1,6 +1,6 @@
 import { getPgPool, withPgTransaction } from '../config/database.pg.js';
 import { getCanonicalVehicleCapacity, SUPPORTED_VEHICLE_TYPES } from '../config/vehicle.config.js';
-import { getStorageClient } from '../database/health/db-health.service.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
 import { FareQuoteModel } from '../Models/FareQuote.model.js';
 import { GetDistanceTime } from './maps.service.js';
 import { getRedisClient, isRedisReady, REDIS_KEYS } from './redis.service.js';

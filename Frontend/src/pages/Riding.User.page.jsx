@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { CheckCircle2, Home as HomeIcon, Receipt } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SocketContext } from '../context/SocketDataContext.js';
@@ -16,44 +16,41 @@ import {
 import { CaptainCard } from '../components/ride/CaptainCard.jsx';
 import { FareSummary } from '../components/ride/FareSummary.jsx';
 import { RideStatus } from '../components/ride/RideStatus.jsx';
-import { USER_ACTIVE_RIDE_KEY, rideService } from '../services/api.js';
-import { formatCurrency } from '../utils/ride.utils.js';
+import { TripTiming } from '../components/ride/TripTiming.jsx';
+import { useTripTracking } from '../components/ride/useTripTracking.js';
+import { USER_ACTIVE_RIDE_KEY } from '../services/api.js';
+import { formatCurrency, formatTripTime } from '../utils/ride.utils.js';
 
 export const RidingLive = () => {
-  const { socket, connectWithRole } = useContext(SocketContext);
+  const { socket, isConnected, connectWithRole } = useContext(SocketContext);
   const { user } = useContext(UserDataContext);
-  const { coords: userCoords, error: locationError } = useDeviceLocation({
-    enableHighAccuracy: true,
-  });
-  const [captainLiveLocation, setCaptainLiveLocation] = useState(null);
-  const [activeRoute, setActiveRoute] = useState(null);
-  const lastRouteFetchAtRef = useRef(0);
-  const hasRouteRef = useRef(false);
-  const [receiptOpen, setReceiptOpen] = useState(false);
-  const [rideCompleted, setRideCompleted] = useState(false);
-  const [onlinePayError, setOnlinePayError] = useState('');
-
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
-
-  const [ride] = useState(() => {
-    if (location.state?.ride) return location.state.ride;
-    try {
-      const persisted = sessionStorage.getItem(USER_ACTIVE_RIDE_KEY);
-      return persisted ? JSON.parse(persisted) : null;
-    } catch {
-      return null;
-    }
+  const { ride, route: activeRoute, completed: rideCompleted } = useTripTracking({
+    initialRide: location.state?.ride,
+    storageKey: USER_ACTIVE_RIDE_KEY,
+    role: 'user',
+    socket,
   });
+  const { coords: userCoords, error: locationError } = useDeviceLocation({
+    enableHighAccuracy: true,
+    enabled: Boolean(ride && !rideCompleted),
+  });
+  const [captainLiveLocation, setCaptainLiveLocation] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [onlinePayError, setOnlinePayError] = useState('');
 
   useEffect(() => {
-    if (!ride) {
-      navigate('/home', { replace: true });
-      return;
-    }
-    sessionStorage.setItem(USER_ACTIVE_RIDE_KEY, JSON.stringify(ride));
+    if (!ride) navigate('/home', { replace: true });
   }, [ride, navigate]);
+
+  useEffect(() => {
+    if (rideCompleted) {
+      setReceiptOpen(true);
+      toast.success('You have arrived! Please review your trip summary.');
+    }
+  }, [rideCompleted, toast]);
 
   useEffect(() => {
     const uid = ride?.user?._id || user?._id;
@@ -66,19 +63,10 @@ export const RidingLive = () => {
   }, [socket, ride?.user?._id, user?._id, connectWithRole]);
 
   useEffect(() => {
-    if (!socket) return undefined;
-
-    const handleRideEnded = () => {
-      sessionStorage.removeItem(USER_ACTIVE_RIDE_KEY);
-      setRideCompleted(true);
-      setCaptainLiveLocation(null);
-      setActiveRoute(null);
-      setReceiptOpen(true);
-      toast.success('You have arrived! Please review your trip summary.');
-    };
+    if (!socket || !ride?._id || rideCompleted) return undefined;
 
     const handleCaptainLocation = (payload) => {
-      if (rideCompleted) return;
+      if (payload?.rideId && payload.rideId !== ride._id) return;
       const loc =
         payload?.location ||
         (Number.isFinite(payload?.lat) && Number.isFinite(payload?.lng)
@@ -87,52 +75,28 @@ export const RidingLive = () => {
       if (loc) setCaptainLiveLocation(loc);
     };
 
-    socket.on('ride-ended', handleRideEnded);
-    socket.on('ride:completed', handleRideEnded);
     socket.on('captain-location', handleCaptainLocation);
     socket.on('ride:captain:location', handleCaptainLocation);
 
     return () => {
-      socket.off('ride-ended', handleRideEnded);
-      socket.off('ride:completed', handleRideEnded);
       socket.off('captain-location', handleCaptainLocation);
       socket.off('ride:captain:location', handleCaptainLocation);
     };
-  }, [socket, toast, rideCompleted]);
-
-  // Fetch TO_DESTINATION route from backend while ride is ongoing
-  useEffect(() => {
-    if (!ride?._id || rideCompleted) return undefined;
-    const now = Date.now();
-    if (hasRouteRef.current && lastRouteFetchAtRef.current && now - lastRouteFetchAtRef.current < 15000) {
-      return undefined;
-    }
-    let active = true;
-    rideService
-      .getRideRoute(ride._id, 'user', captainLiveLocation)
-      .then((res) => {
-        if (active && res.data) {
-          hasRouteRef.current = true;
-          lastRouteFetchAtRef.current = Date.now();
-          setActiveRoute(res.data);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [ride?._id, rideCompleted, captainLiveLocation]);
+  }, [socket, ride?._id, rideCompleted]);
 
   useEffect(() => {
     const uid = ride?.user?._id || user?._id;
-    if (!socket || !uid || !userCoords || rideCompleted) return;
+    if (!socket || !isConnected || !uid || !userCoords || rideCompleted) return;
     socket.emit('update-location-user', {
       userId: uid,
       location: { lat: userCoords.lat, lng: userCoords.lng },
     });
-  }, [socket, ride?.user?._id, user?._id, userCoords, rideCompleted]);
+  }, [socket, isConnected, ride?.user?._id, user?._id, userCoords, rideCompleted]);
 
   if (!ride) return null;
+  const completedTripTime = rideCompleted
+    ? formatTripTime(Date.parse(ride.completedAt) - Date.parse(ride.startedAt))
+    : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F6F8]">
@@ -149,26 +113,29 @@ export const RidingLive = () => {
         </Link>
       </header>
 
-      {!rideCompleted ? (
-        <div className="relative h-[44vh] min-h-[260px] w-full">
-          <div className="absolute inset-0">
-            <LiveTracking
-              pickupAddress={ride.pickup}
-              destinationAddress={ride.destination}
-              pickupCoords={ride.pickupCoords || null}
-              destinationCoords={ride.destinationCoords || activeRoute?.destination || null}
-              userLocation={userCoords || null}
-              captainLocation={captainLiveLocation}
-              vehicleType={ride?.vehicleType || ride?.captain?.vehicle?.vehicleType || 'car'}
-              routeGeometry={activeRoute?.geometry || null}
-              routePhase={activeRoute?.phase || 'TO_DESTINATION'}
-              routeMeta={activeRoute}
-              heightClass="h-full"
-              locationError={locationError}
-            />
-          </div>
+      <div className="border-b border-[#E2E6ED] bg-white px-3 py-3">
+        <TripTiming ride={ride} route={activeRoute} />
+      </div>
+      <div className="relative h-[46vh] min-h-[260px] w-full">
+        <div className="absolute inset-0">
+          <LiveTracking
+            pickupAddress={ride.pickup}
+            destinationAddress={ride.destination}
+            pickupCoords={ride.pickupCoords || (activeRoute?.phase === 'PREVIEW' ? activeRoute.origin : null)}
+            destinationCoords={ride.destinationCoords || activeRoute?.destination || null}
+            userLocation={rideCompleted ? null : userCoords}
+            captainLocation={rideCompleted ? null : captainLiveLocation}
+            vehicleType={ride.vehicleType || ride.captain?.vehicle?.vehicleType || 'car'}
+            routeGeometry={activeRoute?.geometry || null}
+            routePhase={activeRoute?.phase || 'TO_DESTINATION'}
+            fitAboveSheet={false}
+            heightClass="h-full"
+            locationError={rideCompleted ? '' : locationError}
+          />
         </div>
-      ) : (
+      </div>
+
+      {rideCompleted && (
         <div className="mx-auto mt-4 w-full max-w-2xl px-4">
           <Card padding="p-5" className="border-[#16A36A]/30 bg-[#16A36A]/10">
             <div className="flex items-center gap-3">
@@ -190,7 +157,7 @@ export const RidingLive = () => {
         <div className="flex items-center justify-between">
           <RideStatus status={rideCompleted ? 'completed' : 'ongoing'} />
           <span className="text-xs font-semibold text-[#687386]">
-            {rideCompleted ? 'Trip finished' : 'Live GPS tracking active'}
+            {rideCompleted ? 'Trip finished' : captainLiveLocation ? 'Live Captain location' : 'Waiting for Captain GPS'}
           </span>
         </div>
 
@@ -241,6 +208,12 @@ export const RidingLive = () => {
                 {rideCompleted ? 'Completed' : 'Ongoing'}
               </span>
             </div>
+            {completedTripTime && (
+              <div className="flex justify-between">
+                <span className="text-[#687386]">Actual trip time</span>
+                <span className="font-bold text-[#17243A]">{completedTripTime}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-[#687386]">Total Fare</span>
               <span className="font-extrabold text-[#17243A]">

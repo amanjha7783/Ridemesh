@@ -2,13 +2,13 @@ import mongoose from 'mongoose';
 import { Server } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { createCorsOptions } from './src/config/cors.config.js';
-import { getStorageClient } from './src/database/health/db-health.service.js';
+import { getStorageClient } from './src/Database/health/db-health.service.js';
 import {
   ENTITY_ID_REGEX,
   pgCaptainRepository,
   pgPassengerRepository,
   pgRideRepository,
-} from './src/database/repositories/pg.repositories.js';
+} from './src/Database/repositories/pg.repositories.js';
 import { verifyTokenAndLoadAccount } from './src/middlewares/auth.middleware.js';
 import { CaptainModel } from './src/Models/captain.model.js';
 import { RideModel } from './src/Models/Ride.model.js';
@@ -75,6 +75,18 @@ const normalizeRequestedRole = (rawRole) => {
   return null;
 };
 
+const observeAdapterCommands = (client, commands) => {
+  for (const command of commands) {
+    const run = client[command].bind(client);
+    client[command] = (...args) => {
+      const result = run(...args);
+      // The Redis adapter starts these commands without awaiting their promises.
+      result.catch((error) => logger.warn('Socket.IO Redis command failed', { command, error }));
+      return result;
+    };
+  }
+};
+
 export const initializeSocket = async (server, { enableRedisAdapter = true } = {}) => {
   const serverInstance = new Server(server, {
     cors: createCorsOptions(),
@@ -82,15 +94,21 @@ export const initializeSocket = async (server, { enableRedisAdapter = true } = {
   io = serverInstance;
 
   if (enableRedisAdapter && isRedisReady()) {
+    let pubClient;
+    let subClient;
     try {
-      const pubClient = createRedisClient('socket-pub');
-      const subClient = createRedisClient('socket-sub');
+      pubClient = createRedisClient('socket-pub');
+      subClient = createRedisClient('socket-sub');
       await Promise.all([pubClient.connect(), subClient.connect()]);
+      observeAdapterCommands(pubClient, ['publish']);
+      observeAdapterCommands(subClient, ['subscribe', 'psubscribe', 'unsubscribe', 'punsubscribe']);
       serverInstance.adapter(createAdapter(pubClient, subClient));
       adapterPubClient = pubClient;
       adapterSubClient = subClient;
       logger.info('Socket.IO Redis adapter attached');
     } catch (error) {
+      pubClient?.disconnect();
+      subClient?.disconnect();
       logger.warn('Failed to attach Socket.IO Redis adapter; continuing in single-instance mode', {
         error,
       });
@@ -459,7 +477,11 @@ export const initializeSocket = async (server, { enableRedisAdapter = true } = {
 };
 
 export const closeSocketAdapter = async () => {
-  for (const client of [adapterPubClient, adapterSubClient]) {
+  const clients = [adapterPubClient, adapterSubClient];
+  io = null;
+  adapterPubClient = null;
+  adapterSubClient = null;
+  for (const client of clients) {
     if (client) {
       const quitPromise = Promise.resolve(client.quit()).catch(() => {});
       await Promise.race([
@@ -473,8 +495,6 @@ export const closeSocketAdapter = async () => {
       }
     }
   }
-  adapterPubClient = null;
-  adapterSubClient = null;
 };
 
 export const emitToUser = (userId, event, data) => {

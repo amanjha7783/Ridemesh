@@ -19,17 +19,17 @@ import {
   findEligibleNearbyCaptainsPostGIS,
   getCoarseAvailabilityCellsPostGIS,
   upsertCaptainLocationPostGIS,
-} from '../src/database/repositories/postgis-spatial.service.js';
+} from '../src/Database/repositories/postgis-spatial.service.js';
 import {
   pgCaptainRepository,
   pgPassengerRepository,
   pgRideRepository,
-} from '../src/database/repositories/pg.repositories.js';
+} from '../src/Database/repositories/pg.repositories.js';
 import {
   migrateMongoToPostgres,
   validateMigrationParity,
-} from '../src/database/migration/mongoToPg.migrator.js';
-import { getMigrationStatus } from '../src/database/migrations/runner.js';
+} from '../src/Database/migration/mongoToPg.migrator.js';
+import { getMigrationStatus } from '../src/Database/migrations/runner.js';
 
 before(async () => {
   await startTestServer();

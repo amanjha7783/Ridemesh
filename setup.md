@@ -138,7 +138,7 @@ If you want hot-reload (`nodemon` + `vite`) while still using Docker for Postgre
    npm install
    npm run dev
    ```
-   Ensure `Frontend/.env` has `VITE_BASE_URL=http://localhost:8000` (matching your local backend port) and `VITE_GEOAPIFY_API_KEY`. Open `http://localhost:5173`.
+   Leave `VITE_BASE_URL` empty in `Frontend/.env` and set `VITE_GEOAPIFY_API_KEY`. The Vite proxy uses `http://127.0.0.1:8000` by default. If you change the backend port, set `RIDEMESH_API_TARGET` to that origin and restart Vite. Open `http://localhost:5173`.
 
 ---
 
@@ -159,6 +159,9 @@ If you want hot-reload (`nodemon` + `vite`) while still using Docker for Postgre
 ---
 
 ## 7. Troubleshooting
+
+- **Signup or sign-in cannot reach RideMesh**
+  Open [the API readiness endpoint](http://localhost:5173/health/ready) through the frontend. A `502` means the proxy could not reach the API. Check that Docker Desktop and the RideMesh containers are running, or that the local backend is running at `RIDEMESH_API_TARGET`. A `503` means the API is running and a dependency reported unavailable. If the backend logs PostgreSQL error `28P01`, check its `DATABASE_URL` or `POSTGRES_APP_*` settings and verify that you are using the intended PostgreSQL port.
 
 - **`no configuration file provided: not found`**
   You ran `docker compose` from the wrong directory (for example `C:\Project` instead of `C:\Project\Vehichle-Booking-System`). `cd` into `C:\Project\Vehichle-Booking-System` first, or pass `-f .\Vehichle-Booking-System\docker-compose.yml`.

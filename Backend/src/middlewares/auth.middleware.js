@@ -1,10 +1,10 @@
 import jwt from 'jsonwebtoken';
-import { getStorageClient } from '../database/health/db-health.service.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
 import {
   pgCaptainRepository,
   pgPassengerRepository,
   pgTokenRepository,
-} from '../database/repositories/pg.repositories.js';
+} from '../Database/repositories/pg.repositories.js';
 import { blackListToken } from '../Models/blackListToken.model.js';
 import { CaptainModel } from '../Models/captain.model.js';
 import { userModel } from '../Models/user.model.js';

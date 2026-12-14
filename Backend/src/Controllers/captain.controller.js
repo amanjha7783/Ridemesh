@@ -1,11 +1,11 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { validationResult } from 'express-validator';
-import { getStorageClient } from '../database/health/db-health.service.js';
+import { getStorageClient } from '../Database/health/db-health.service.js';
 import {
   pgCaptainRepository,
   pgTokenRepository,
-} from '../database/repositories/pg.repositories.js';
+} from '../Database/repositories/pg.repositories.js';
 import { CaptainModel } from '../Models/captain.model.js';
 import { blackListToken } from '../Models/blackListToken.model.js';
 import { registerCaptainOtp } from './auth.otp.controller.js';

@@ -7,6 +7,7 @@ import {
   UserRegister,
 } from '../Controllers/user.controller.js';
 import { authUser } from '../middlewares/auth.middleware.js';
+import { profileNameValidators, updateProfileName } from '../Controllers/profile.controller.js';
 import { createRateLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const UserRouter = express.Router();
@@ -68,6 +69,7 @@ UserRouter.post(
 );
 
 UserRouter.get('/profile', authUser, getUserProfile);
+UserRouter.patch('/profile', authUser, profileNameValidators, updateProfileName);
 UserRouter.get('/logout', authUser, logout);
 
 export { UserRouter };

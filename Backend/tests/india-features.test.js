@@ -25,7 +25,7 @@ import {
 } from '../src/services/fareEngine.service.js';
 import { geoapifyClient } from '../src/services/maps.service.js';
 import { getPgPool } from '../src/config/database.pg.js';
-import { getStorageClient } from '../src/database/health/db-health.service.js';
+import { getStorageClient } from '../src/Database/health/db-health.service.js';
 
 before(async () => {
   await startTestServer();
